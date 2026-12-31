@@ -514,6 +514,8 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 @app.get("/")
 def home(): return "ConsultasV6 bot activo"
 
+@app.get("/ping")
+def ping(): return "ok"
 @app.get("/activar")
 def activar():
  try:
