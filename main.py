@@ -605,7 +605,7 @@ def webhook():
   try:
    d=post("https://api.croma.run/co/runt/vehicle-by-plate/v1",{"plate":placa,"document_type":mm.group(1),"document_number":num})
    enviar_resultado(chat,tipo,placa,d)
-  except Exception as e: send(chat,"⚠️ Error consultando Croma. Intenta de nuevo en un momento.")
+  except Exception as e: send(chat,"⚠️ Error consultando Croma.\n"+str(e)[:300])
   busy.discard(chat); return jsonify(ok=True)
  if chat in state and state[chat]=="vin":
   vin=re.sub(r'[^A-Z0-9]','',text.upper())
@@ -615,7 +615,7 @@ def webhook():
   if not (5<=len(vin)<=25): send(chat,"Ese VIN se ve incompleto. Escríbelo completo, sin espacios."); return jsonify(ok=True)
   busy.add(chat); send(chat,"🔎 Consultando VIN en RUNT...")
   try: send(chat,fmt_vin(vin,post("https://api.croma.run/co/runt/vehicle-by-vin/v1",{"vin":vin})))
-  except Exception as e: send(chat,"⚠️ Error consultando Croma. Intenta de nuevo en un momento.")
+  except Exception as e: send(chat,"⚠️ Error consultando Croma.\n"+str(e)[:300])
   busy.discard(chat); return jsonify(ok=True)
  if chat in state and state[chat]=="procesos":
   mm=re.search(r'(NIT|CC|CE|TI|PA|PPT)?\s*[:#-]?(\d[\d.\-]{4,})',text.upper())
@@ -623,7 +623,7 @@ def webhook():
   num=mm.group(2).split('-')[0].replace('.','')
   busy.add(chat); send(chat,"🔎 Consultando procesos...")
   try: send(chat,fmt_procesos(mm.group(1) or "CC",num)+"\n\n✍️ Escribe otro documento o toca otra opción del menú.")
-  except Exception as e: send(chat,"⚠️ Error consultando Croma. Intenta de nuevo en un momento.")
+  except Exception as e: send(chat,"⚠️ Error consultando Croma.\n"+str(e)[:300])
   busy.discard(chat); return jsonify(ok=True)
  if chat in state and state[chat]=="invima":
   q=text.strip()
@@ -642,7 +642,7 @@ def webhook():
   try:
    d=post("https://api.croma.run/co/runt/citizen-by-document/v1",{"document_number":num})
    send(chat,fmt_licencia(num,d)+simit(num)+"\n\n✍️ Escribe otra cédula o toca otra opción del menú.")
-  except Exception as e: send(chat,"⚠️ Error consultando Croma. Intenta de nuevo en un momento.")
+  except Exception as e: send(chat,"⚠️ Error consultando Croma.\n"+str(e)[:300])
   busy.discard(chat); return jsonify(ok=True)
  if chat in state:
   placa=re.sub(r'[^A-Z0-9]','',text.upper())
@@ -679,7 +679,10 @@ def webhook():
       d=placapi(placa); send(chat,fmt(tipo,placa,d))
      except Exception as e2:
       state[chat]=("doc",tipo,placa); send(chat,f"⚠️ {e}\n\nRespaldo: {str(e2)[:300]}\n\nSi sabes el documento del propietario, escríbelo así:\nNIT 900123456\no\nCC 12345678\n\nSi no lo sabes, toca ❌ Cancelar")
-   else: send(chat,"⚠️ Error consultando Croma. Intenta de nuevo en un momento.")
+   else:
+    try:
+     d=automatica(placa); send(chat,fmt(tipo,placa,d))
+    except Exception as e2: send(chat,"⚠️ Error consultando Croma.\n"+str(e)[:200]+"\n\nSegunda ruta: "+str(e2)[:200])
   busy.discard(chat)
  else: send(chat,"⚠️ No he entendido ese mensaje.\n\n"+MENU)
  return jsonify(ok=True)
