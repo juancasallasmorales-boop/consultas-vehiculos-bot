@@ -178,9 +178,8 @@ def consulta_punto(p):
      if d.get("found"): return d
     except Exception: pass
    return {"found":False}
-  if "no lo puede leer" not in str(e): raise
   try: return automatica(p)
-  except Exception: return placapi(p)
+  except Exception: raise e
 def buscar_fth(d):
  hall=[]
  def rec(o):
