@@ -179,7 +179,8 @@ def consulta_punto(p):
     except Exception: pass
    return {"found":False}
   try: return automatica(p)
-  except Exception as e2: raise Exception(str(e)+"\n\nSegunda ruta Croma: "+str(e2)[:300])
+  except Exception as e2:
+   raise Exception(str(e))
 def buscar_fth(d):
  hall=[]
  def rec(o):
@@ -246,7 +247,7 @@ def fmt(tipo,p,d):
   plazo=("31/05/2027" if amat and amat<=2010 else "31/08/2027" if amat and amat<=2020 else "31/12/2027" if amat and amat<=2025 else "dentro de 2 años desde la matrícula" if amat else "según año de matrícula")
   rtm_txt=f"{rtm.get('status') or '-'} vence {fecha(rtm.get('expiry_date'))}" if rtm.get('expiry_date') else f"No registra (primera RTM a más tardar: {plazo})"
   return f"🚛 {p}\n{cab}\nClase: {clase}\nTipo de carrocería: {v.get('body_type') or campo(d,v,('body_type','tipo_carroceria','carroceria'))}\nCantidad de ejes: {ejes}\nCantidad de llantas: {llantas}\nNúmero de identificación: {numid}\nAlto total: {alto} | Ancho total: {ancho} | Largo total: {largo}\nEstado: {v.get('registration_status','-')}\nTarjeta de registro de {'semirremolque' if p[0]=='S' else 'remolque'}: {campo(d,v,('registration_card_number','tarjeta_registro','numero_tarjeta_registro','registration_card','card_number')) if campo(d,v,('registration_card_number','tarjeta_registro','numero_tarjeta_registro','registration_card','card_number'))!='-' else (lic.get('license_number') or '-')} ({lic.get('license_status') or '-'})\nPropietario: {nombre(own)}\nIdentificación propietario: {own.get('document_type') or ''} {own.get('document_number') or '-'}\nOrganismo tránsito: {campo(d,v,('traffic_authority','transit_authority','registration_authority','organismo_transito','authority'))}\nTecnomecánica: {rtm_txt}\n{embargo_txt(d)}"
- if tipo=="punto": return f"🚗 {p}\n{cab}\nClase: {v.get('vehicle_class','-')} | Carrocería: {v.get('body_type','-')}\nServicio: {campo(d,v,('service_type','service','tipo_servicio'))}\n{embargo_txt(d)}\nSOAT: {soat.get('insurer','-')} vence {fecha(soat.get('expiry_date'))}\nTecnomecánica: {rtm.get('status','-')} vence {fecha(rtm.get('expiry_date'))}"
+ if tipo=="punto": return f"🚗 {p}\nMarca: {v.get('brand') or '-'}\nLínea: {v.get('line') or '-'}\nModelo: {v.get('model_year') or '-'}\nClase: {v.get('vehicle_class') or '-'}\nServicio: {campo(d,v,('service_type','service','tipo_servicio'))}\nSOAT: vence {fecha(soat.get('expiry_date'))}\nTecnomecánica: {rtm.get('status') or ''} vence {fecha(rtm.get('expiry_date'))}"
  if tipo=="propietario": return "\n".join([f"👤 Propietario {p}"]+[f"{nombre(o)} - {o.get('document_type') or ''} {o.get('document_number') or ''}" for o in owners])
  if tipo=="embargo":
   lim=d.get("ownership_limitations") or []; return f"⚖️ Limitaciones {p}\n"+("\n".join(str(x.get('description') or x.get('limitation_type') or x) for x in lim) if lim else "Sin registro")
@@ -514,7 +515,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v5"
+def ping(): return "ok v8"
 @app.get("/activar")
 def activar():
  try:
