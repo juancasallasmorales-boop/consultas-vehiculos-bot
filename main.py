@@ -179,7 +179,7 @@ def consulta_punto(p):
     except Exception: pass
    return {"found":False}
   try: return automatica(p)
-  except Exception: raise e
+  except Exception as e2: raise Exception(str(e)+"\n\nSegunda ruta Croma: "+str(e2)[:300])
 def buscar_fth(d):
  hall=[]
  def rec(o):
@@ -514,7 +514,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v4"
+def ping(): return "ok v5"
 @app.get("/activar")
 def activar():
  try:
