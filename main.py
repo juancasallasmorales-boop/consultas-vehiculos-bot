@@ -517,7 +517,7 @@ def home(): return "ConsultasV6 bot activo"
 @app.get("/activar")
 def activar():
  try:
-  r=requests.post(f"{API}/setWebhook",json={"url":"https://consultasv6-bot.onrender.com/webhook","drop_pending_updates":True},timeout=20)
+  r=requests.post(f"{API}/setWebhook",json={"url":os.environ.get("RENDER_EXTERNAL_URL","https://consultas-vehiculos-bot.onrender.com")+"/webhook","drop_pending_updates":True},timeout=20)
   return "Webhook activado ✅" if r.ok and r.json().get("ok") else f"Error activando webhook: {r.status_code}"
  except Exception as e: return f"Error activando webhook: {type(e).__name__}"
 @app.post("/webhook")
