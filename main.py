@@ -514,7 +514,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v3"
+def ping(): return "ok v4"
 @app.get("/activar")
 def activar():
  try:
@@ -673,12 +673,8 @@ def webhook():
    if "no lo puede leer" in str(e):
     try:
      d=automatica(placa); send(chat,fmt(tipo,placa,d))
-    except Exception:
-     try:
-      send(chat,"🔎 Croma no pudo, probando respaldo PlacApi (10 créditos)...")
-      d=placapi(placa); send(chat,fmt(tipo,placa,d))
-     except Exception as e2:
-      state[chat]=("doc",tipo,placa); send(chat,f"⚠️ {e}\n\nRespaldo: {str(e2)[:300]}\n\nSi sabes el documento del propietario, escríbelo así:\nNIT 900123456\no\nCC 12345678\n\nSi no lo sabes, toca ❌ Cancelar")
+    except Exception as e2:
+     state[chat]=("doc",tipo,placa); send(chat,f"⚠️ {e}\n\nSegunda ruta Croma: {str(e2)[:300]}\n\nSi sabes el documento del propietario, escríbelo así:\nNIT 900123456\no\nCC 12345678\n\nSi no lo sabes, toca ❌ Cancelar")
    else:
     try:
      d=automatica(placa); send(chat,fmt(tipo,placa,d))
