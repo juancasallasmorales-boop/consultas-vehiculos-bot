@@ -65,7 +65,8 @@ def placapi(p):
  "ownership_limitations":d.get("limitacionPropiedad") or [],"limitation":None}
 
 def automatica(p):
- c=post("https://api.croma.run/co/runt/citizen-by-plate/v1",{"plate":p})
+ try: c=post("https://api.croma.run/co/runt/citizen-by-plate/v1",{"plate":p})
+ except Exception as e: raise Exception("propietario-por-placa: "+str(e)[:150])
  o=c.get("owner") or {}
  num=re.sub(r'\D','',str(o.get("document_number") or ""))
  if not num: raise Exception("sin_propietario")
@@ -84,7 +85,7 @@ def automatica(p):
    elif isinstance(o,list):
     for v in o: _bv(v)
   _bv(c)
-  if not vin: raise
+  if not vin: raise Exception("vehiculo-por-placa fallo y propietario no trae VIN")
   return post("https://api.croma.run/co/runt/vehicle-by-vin/v1",{"vin":vin})
 def completa(p,d,fresco=False):
  v=d.get("vehicle") or {}; o=(d.get("owners") or v.get("owners") or [{}])[0]
@@ -195,7 +196,7 @@ def consulta_punto(p):
    return {"found":False}
   try: return automatica(p)
   except Exception as e2:
-   raise Exception(str(e))
+   raise Exception(str(e)+'\n\nSegunda ruta: '+str(e2)[:250])
 def buscar_fth(d):
  hall=[]
  def rec(o):
@@ -530,7 +531,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v9"
+def ping(): return "ok v10"
 @app.get("/activar")
 def activar():
  try:
