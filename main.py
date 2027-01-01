@@ -70,7 +70,22 @@ def automatica(p):
  num=re.sub(r'\D','',str(o.get("document_number") or ""))
  if not num: raise Exception("sin_propietario")
  t=str(o.get("document_type") or "CC").upper(); t=next((x for x in ["NIT","CC","CE","TI","PA","PPT"] if x in t),"CC")
- return post("https://api.croma.run/co/runt/vehicle-by-plate/v1",{"plate":p,"document_type":t,"document_number":num})
+ try:
+  return post("https://api.croma.run/co/runt/vehicle-by-plate/v1",{"plate":p,"document_type":t,"document_number":num})
+ except Exception:
+  vin=None
+  def _bv(o):
+   nonlocal vin
+   if vin: return
+   if isinstance(o,dict):
+    for k,v in o.items():
+     if "vin" in str(k).lower() and isinstance(v,str) and len(re.sub(r'[^A-Z0-9]','',v.upper()))==17: vin=re.sub(r'[^A-Z0-9]','',v.upper()); return
+     _bv(v)
+   elif isinstance(o,list):
+    for v in o: _bv(v)
+  _bv(c)
+  if not vin: raise
+  return post("https://api.croma.run/co/runt/vehicle-by-vin/v1",{"vin":vin})
 def completa(p,d,fresco=False):
  v=d.get("vehicle") or {}; o=(d.get("owners") or v.get("owners") or [{}])[0]
  num=re.sub(r'\D','',str(o.get("document_number") or ""))
@@ -515,7 +530,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v8"
+def ping(): return "ok v9"
 @app.get("/activar")
 def activar():
  try:
