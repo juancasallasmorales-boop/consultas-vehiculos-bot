@@ -5,9 +5,9 @@ from datetime import date,datetime
 from flask import Flask,request,jsonify
 app=Flask(__name__); TG=os.environ['TELEGRAM_TOKEN']; CROMA=os.environ['CROMA_API_KEY']; PLACAPI=os.environ.get('PLACAPI_API_KEY','')
 API=f"https://api.telegram.org/bot{TG}"; H={"Authorization":f"Bearer {CROMA}","Content-Type":"application/json"}; state={}; busy=set()
-KB={"keyboard":[[{"text":"📋 General"},{"text":"🚗 Punto"}],[{"text":"👤 Propietario"},{"text":"📏 Medidas"}],[{"text":"🚌 Público pasajeros"},{"text":"🪪 Licencia"}],[{"text":"⚖️ Procesos"},{"text":"🔎 VIN"}],[{"text":"🚜 Maquinaria"}],[{"text":"💊 INVIMA"},{"text":"❌ Cancelar"}]],"resize_keyboard":True}
+KB={"keyboard":[[{"text":"📋 General"},{"text":"🚗 Punto"}],[{"text":"👤 Propietario"},{"text":"⚖️ Procesos"}],[{"text":"🚌 Público pasajeros"},{"text":"🪪 Licencia"}],[{"text":"🔎 VIN"},{"text":"🚜 Maquinaria"}],[{"text":"💊 INVIMA"},{"text":"❌ Cancelar"}]],"resize_keyboard":True}
 def _btn(t,d): return {"text":t,"callback_data":d}
-MENU_IK={"inline_keyboard":[[_btn("📋 General","general_menu"),_btn("🚗 Punto","punto")],[_btn("👤 Propietario","propietario"),_btn("📏 Medidas","medidas")],[_btn("🚌 Público pasajeros","pasajeros"),_btn("⚖️ Procesos","procesos")],[_btn("🔎 VIN","vin"),_btn("🚜 Maquinaria","maquinaria")],[_btn("⚖️ Embargos / Judicial","embargojudicial")],[_btn("💊 INVIMA","invima")],[_btn("❌ Cancelar","cancel")]]}
+MENU_IK={"inline_keyboard":[[_btn("📋 General","general_menu"),_btn("🚗 Punto","punto")],[_btn("👤 Propietario","propietario"),_btn("⚖️ Procesos","procesos")],[_btn("🚌 Público pasajeros","pasajeros"),_btn("🔎 VIN","vin")],[_btn("🚜 Maquinaria","maquinaria")],[_btn("⚖️ Embargos / Judicial","embargojudicial")],[_btn("💊 INVIMA","invima")],[_btn("❌ Cancelar","cancel")]]}
 GENERAL_IK={"inline_keyboard":[[_btn("Documento","documento")],[_btn("Vehículo","vehiculo")],[_btn("⬅️ Atrás","menu")]]}
 ATRAS_IK={"inline_keyboard":[[_btn("⬅️ Atrás","menu")]]}
 def send(c,t,ik=None):
@@ -171,7 +171,7 @@ def consulta_punto(p):
  try:
   d=consulta(p)
   if d.get("found"):
-   if es_remolque(p):
+   if es_remolque(p) and not d.get("specifications"):
     try: d=completa(p,d)
     except Exception: pass
     if es_remolque(p) and (not (d.get("vehicle") or {}).get("brand") or not (d.get("traffic_license") or {}).get("license_number")):
@@ -231,32 +231,19 @@ def fmt(tipo,p,d):
   capacidad=campo(d,v,('passenger_capacity','seating_capacity','capacity','capacidad_pasajeros','numero_pasajeros','seats'))
   return f"🚌 Público de pasajeros {p}\n{cab}\nClase: {v.get('vehicle_class','-')} | Carrocería: {v.get('body_type','-')}\nServicio: {campo(d,v,('service_type','service','tipo_servicio'))}\nModalidad: {modalidad}\nNivel de servicio: {nivel}\nCapacidad pasajeros: {capacidad}\nPropietario: {nombre(own)}\nIdentificación propietario: {own.get('document_type') or ''} {own.get('document_number') or '-'}\nOrganismo tránsito: {campo(d,v,('traffic_authority','transit_authority','registration_authority','organismo_transito','authority'))}\n{embargo_txt(d)}\nSOAT: {soat.get('insurer','-')} vence {fecha(soat.get('expiry_date'))}\nTecnomecánica: {rtm.get('status','-')} vence {fecha(rtm.get('expiry_date'))}"+bloque_especial(d)
  if tipo=="maquinaria":
-  hall=[]
-  def buscar(o,ruta=""):
-   if isinstance(o,dict):
-    for k,val in o.items():
-     kl=str(k).lower()
-     if any(x in kl for x in ("gps","guia","guide","moviliz","permiso","permit","dispositivo","device","tracking","pcr","circulacion","circulation","tarjeta","card_number","licencia_transito","transit_license","registration_card","habilitacion","unique_id","numero_unico")) and val not in (None,"",[],{}):
-      hall.append(f"{k}: {str(val)[:180]}")
-     buscar(val,ruta+"/"+str(k))
-   elif isinstance(o,list):
-    for val in o[:5]: buscar(val,ruta)
-  buscar(d)
-  def plano(o):
-   if isinstance(o,dict): return "\n".join(f"{k}: {str(val)[:120]}" for k,val in o.items() if val not in (None,"",[],{})) or "vacío"
-   return str(o)[:300] if o else "vacío"
   sp=d.get("specifications") or {}
-  med=" | ".join(f"{n}: {sp[k]/1000:.2f} m" for n,k in (("Alto","height"),("Ancho","width"),("Largo","length")) if isinstance(sp.get(k),(int,float)))
-  datos="\n".join(dict.fromkeys(hall)) if hall else "Croma no entrega guía, GPS ni PCR: eso solo sale en la página del RUNT con placa + documento del propietario."
-  if med: datos="📏 "+med+"\n\n"+datos
-  return f"🚜 Maquinaria {p}\n{cab}\nClase: {v.get('vehicle_class','-')} | Estado: {v.get('registration_status','-')}\nOrganismo tránsito: {campo(d,v,('traffic_authority','transit_authority','registration_authority','organismo_transito','authority'))}\nSerie: {campo(d,v,('vin','vin_number','chassis_number','serial_number','chassis','serial'))}\nMotor: {campo(d,v,('engine_number','motor_number','numero_motor'))}\nClasificación: {v.get('classification','-')} | Color: {v.get('color','-')}\nCombustible: {v.get('fuel_type','-')} | Cilindraje: {v.get('engine_displacement','-')} cc\nFecha de registro: {str(v.get('registration_date') or '-')[8:10]}/{str(v.get('registration_date') or '-')[5:7]}/{str(v.get('registration_date') or '-')[0:4]}\nTarjeta de registro / GPS / PCR: solo salen en la página del RUNT (placa + documento del propietario)\n{embargo_txt(d)}\n\n📡 Guía / GPS / permisos\n{datos}\n\n✅ Para movilizarla debe tener:\n1. Guía de movilización o tránsito vigente (portal RNMA del RUNT, la solicita el propietario)\n2. GPS instalado y funcionando, de proveedor habilitado\n3. Tarjeta de registro de maquinaria\n4. Si va en cama baja y supera peso o medidas: permiso de carga extradimensionada/extrapesada (INVIAS o la vía que corresponda)\n\nLa guía y la solicitud no salen en consulta pública: se verifican en el portal RNMA con el usuario del propietario."
+  med=lambda x: (f"{x/1000:.2f}" if isinstance(x,(int,float)) and x>100 else (str(x) if x not in (None,"","-") else "-"))
+  return f"🚜 Maquinaria {p}\n{cab}\nClase: {v.get('vehicle_class','-')} | Estado: {v.get('registration_status','-')}\nOrganismo tránsito: {campo(d,v,('traffic_authority','transit_authority','registration_authority','organismo_transito','authority'))}\nSerie: {campo(d,v,('vin','vin_number','chassis_number','serial_number','chassis','serial'))}\nMotor: {campo(d,v,('engine_number','motor_number','numero_motor'))}\nClasificación: {v.get('classification','-')} | Color: {v.get('color','-')}\nCombustible: {v.get('fuel_type','-')} | Cilindraje: {v.get('engine_displacement','-')} cc\nFecha de registro: {fecha(v.get('registration_date'))}\nMedidas: Alto {med(sp.get('height') or v.get('height'))} m | Ancho {med(sp.get('width') or v.get('width'))} m | Largo {med(sp.get('length') or v.get('length'))} m\n{embargo_txt(d)}"
  if tipo=="punto" and es_remolque(p):
   clase=v.get('vehicle_class') or ("SEMIRREMOLQUE" if p[0]=="S" else "REMOLQUE")
   fmat=str(campo(d,v,('registration_date','fecha_matricula','fecha_registro','matricula_date')) or "")
   amat=int(fmat[:4]) if fmat[:4].isdigit() else None
   plazo=("31/05/2027" if amat and amat<=2010 else "31/08/2027" if amat and amat<=2020 else "31/12/2027" if amat and amat<=2025 else "dentro de 2 años desde la matrícula" if amat else "según año de matrícula")
   rtm_txt=f"{rtm.get('status') or '-'} vence {fecha(rtm.get('expiry_date'))}" if rtm.get('expiry_date') else f"No registra (primera RTM a más tardar: {plazo})"
-  return f"🚛 {p}\nMarca: {v.get('brand') or '-'}\nClase: {clase}\nTipo de carrocería: {v.get('body_type') or campo(d,v,('body_type','tipo_carroceria','carroceria'))}\nModelo: {v.get('model_year') or '-'}\nTecnomecánica: {rtm_txt}"
+  e=d.get("specifications") or {}
+  med=lambda x: (f"{x/1000:.2f}" if isinstance(x,(int,float)) and x>100 else (str(x) if x not in (None,"","-") else "-"))
+  ejes=e.get('axle_count') or v.get('axle_count') or campo(d,v,('axle_count','numero_ejes','no_ejes','ejes'))
+  return f"🚛 {p}\nMarca: {v.get('brand') or '-'}\nClase: {clase}\nTipo de carrocería: {v.get('body_type') or campo(d,v,('body_type','tipo_carroceria','carroceria'))}\nModelo: {v.get('model_year') or '-'}\nEjes: {ejes}\nMedidas: Alto {med(e.get('height') or v.get('height'))} m | Ancho {med(e.get('width') or v.get('width'))} m | Largo {med(e.get('length') or v.get('length'))} m\nTecnomecánica: {rtm_txt}"
  if tipo=="punto": return f"🚗 {p}\nMarca: {v.get('brand') or '-'}\nLínea: {v.get('line') or '-'}\nModelo: {v.get('model_year') or '-'}\nClase: {v.get('vehicle_class') or '-'}\nServicio: {campo(d,v,('service_type','service','tipo_servicio'))}\nSOAT: vence {fecha(soat.get('expiry_date'))}\nTecnomecánica: {rtm.get('status') or ''} vence {fecha(rtm.get('expiry_date'))}"
  if tipo=="propietario": return "\n".join([f"👤 Propietario {p}"]+[f"{nombre(o)} - {o.get('document_type') or ''} {o.get('document_number') or ''}" for o in owners])
  if tipo=="embargo":
@@ -350,6 +337,35 @@ def fmt_embargo_judicial(p,d,solo=False):
    if not ejec: out.append("✅ Sin procesos ejecutivos públicos del propietario")
   except Exception as e: out.append(f"⚠️ No se pudo consultar: {str(e)[:150]}")
  out.append("\n⚠️ Esto es con bases públicas. Una orden de aprehensión por embargo de banco o juzgado, si no está registrada en RUNT, puede no salir aquí.")
+ return "\n".join(out)
+
+def _plano(x,lim=14):
+ out=[]
+ def rec(v,p=""):
+  if len(out)>=lim: return
+  if isinstance(v,dict):
+   for k,val in v.items(): rec(val,(p+" " if p else "")+re.sub(r'(?<!^)(?=[A-Z])',' ',str(k)).lower())
+  elif isinstance(v,list):
+   for i,val in enumerate(v[:3]): rec(val,p+(f" {i+1}" if len(v)>1 else ""))
+  elif v not in (None,"","-"): out.append(f"{p.capitalize()}: {v}")
+ rec(x); return out
+def fmt_pasajeros_placapi(p):
+ key=os.environ.get("PLACAPI_KEY") or os.environ.get("PLACAPI") or ""
+ if not key: return "⚠️ Falta poner PLACAPI_KEY en Render para usar Público pasajeros."
+ r=requests.post("https://placapi.com/api/consulta-placa",headers={"x-api-key":key,"Content-Type":"application/json"},json={"placa":p},timeout=120)
+ if r.status_code>=400: raise Exception(f"Placapi {r.status_code}: {r.text[:300]}")
+ d=(r.json() or {}).get("data") or {}; g=d.get("informacionGeneral") or {}; t=d.get("datosTecnicos") or {}
+ def ult(lst):
+  def k(x):
+   try:
+    a,b,c=str(x.get("fechaVencimiento") or "").split("/"); return (int(c),int(b),int(a))
+   except Exception: return (0,0,0)
+  return max(lst or [{}],key=k)
+ so=ult(d.get("soat")); rt=ult(d.get("tecnoMecanica"))
+ out=[f"🚌 Público pasajeros {p}",f"{g.get('marca') or ''} {g.get('linea') or ''} {g.get('modelo') or ''}",f"Clase: {g.get('claseVehiculo') or '-'} | Carrocería: {g.get('tipoCarroceria') or '-'}",f"Servicio: {g.get('tipoServicio') or '-'} | Estado: {g.get('estadoDelVehiculo') or '-'}",f"Capacidad pasajeros: {g.get('pasajerosTotal') or t.get('pasajerosTotal') or g.get('pasajerosSentados') or t.get('pasajerosSentados') or '-'}",f"Organismo tránsito: {g.get('organismoTransito') or '-'}",f"SOAT: {so.get('estado') or '-'} | Vence: {so.get('fechaVencimiento') or '-'} | {so.get('entidadExpideSoat') or '-'}",f"Tecnomecánica: {rt.get('estado') or '-'} | Vence: {rt.get('fechaVencimiento') or '-'}"]
+ to=_plano(d.get("tarjetaOperacion")); out.append("\nTarjeta de operación:\n"+("\n".join(to) if to else "No registra"))
+ pol=_plano(d.get("polizasResponsabilidadCivil")); out.append("\nPólizas responsabilidad civil:\n"+("\n".join(pol) if pol else "No registra"))
+ lim=_plano(d.get("limitacionPropiedad"),8); out.append("\nLimitaciones / embargos:\n"+("\n".join(lim) if lim else "No registra"))
  return "\n".join(out)
 
 def enviar_resultado(chat,tipo,placa,d):
@@ -525,7 +541,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v16"
+def ping(): return "ok v21"
 @app.get("/activar")
 def activar():
  try:
@@ -542,12 +558,12 @@ def webhook():
   except Exception: pass
   if not chat: return jsonify(ok=True)
   if data=="menu": state.pop(chat,None); send(chat,MENU); return jsonify(ok=True)
-  if data=="cancel": state.pop(chat,None); send(chat,"❌ Operación cancelada.\n\n"+MENU); return jsonify(ok=True)
+  if data=="cancel": busy.discard(chat); state.pop(chat,None); send(chat,"❌ Operación cancelada.\n\n"+MENU); return jsonify(ok=True)
   if data=="general_menu": send(chat,"Selecciona el Tipo de Consulta:",GENERAL_IK); return jsonify(ok=True)
   if data=="documento": state[chat]="licencia"; send(chat,"Escribe la cédula. Ej: CC 12345678",ATRAS_IK); return jsonify(ok=True)
   if data=="vehiculo": state[chat]="general"; send(chat,"Escribe la placa. Ej: ABC123",ATRAS_IK); return jsonify(ok=True)
   if data=="vin": state[chat]="vin"; send(chat,"Escribe el VIN completo, sin espacios.\nEj: 9BWZZZ377VT004251",ATRAS_IK); return jsonify(ok=True)
-  if data=="procesos": state[chat]="procesos"; send(chat,"Escribe el documento así:\nCC 12345678\no\nNIT 900123456",ATRAS_IK); return jsonify(ok=True)
+  if data=="procesos": busy.discard(chat); state[chat]="procesos"; send(chat,"Escribe el documento así:\nCC 12345678\no\nNIT 900123456",ATRAS_IK); return jsonify(ok=True)
   if data=="invima": state[chat]="invima"; send(chat,"💊 Escribe el número de registro INVIMA o el nombre del producto.\nEj: INVIMA 2020M-0019848\no: acetaminofen",ATRAS_IK); return jsonify(ok=True)
   if data in ("punto","propietario","medidas","especial","pasajeros","maquinaria","embargojudicial"): state[chat]=data; send(chat,"Escribe la placa del vehículo de pasajeros (especial o carretera). Ej: ABC123" if data in ("especial","pasajeros") else "Escribe la placa. Ej: ABC123",ATRAS_IK); return jsonify(ok=True)
   return jsonify(ok=True)
@@ -665,11 +681,14 @@ def webhook():
   placa=re.sub(r'[^A-Z0-9]','',text.upper())
   if not re.fullmatch(r'[A-Z]{3}[0-9]{2}[A-Z0-9]|[RS][0-9]{5}|[0-9]{3}[A-Z]{3}|(MC|MA|MI)[0-9]{6}',placa): send(chat,"Placa no válida. Ej: ABC123" + ("\nRemolque: R12345 | Semirremolque: S12345" if state[chat]=="punto" else "")); return jsonify(ok=True)
   tipo=state[chat]
-  if es_remolque(placa) and tipo!="punto": send(chat,"🚛 Las placas de remolque y semirremolque solo se consultan en 📍 Punto.\nToca 📍 Punto y escribe la placa otra vez."); return jsonify(ok=True)
+  if es_remolque(placa) and tipo not in ("punto","general"): send(chat,"🚛 Remolque y semirremolque se consultan en Punto o General."); return jsonify(ok=True)
   busy.add(chat); send(chat,f"🔎 Consultando {placa}...")
   try:
-   d=consulta_punto(placa) if tipo=="punto" else consulta(placa)
-   if tipo in ("medidas","especial","pasajeros","maquinaria","general"): d=completa(placa,d)
+   if tipo=="pasajeros":
+    send(chat,fmt_pasajeros_placapi(placa)+"\n\n✍️ Escribe otra placa o toca otra opción del menú.")
+    busy.discard(chat); return jsonify(ok=True)
+   d=consulta_punto(placa) if tipo=="punto" or es_remolque(placa) else consulta(placa)
+   if tipo in ("medidas","especial","pasajeros","maquinaria","general") and not d.get("specifications"): d=completa(placa,d)
    if tipo in ("general","propietario"):
     _o=((d.get("owners") or (d.get("vehicle") or {}).get("owners") or [{}])[0])
     if nombre(_o)=="No registra nombre":
