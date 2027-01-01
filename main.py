@@ -26,7 +26,8 @@ def consulta(p):
  import time
  t=_cache.get(p)
  if t and time.time()-t[0]<900: return t[1]
- d=post("https://api.croma.run/co/runt/vehicle-history-by-plate/v1",{"plate":p})
+ try: d=post("https://api.croma.run/co/runt/vehicle-history-by-plate/v1",{"plate":p})
+ except Exception: d=post("https://api.croma.run/co/runt/vehicle-history-by-plate/v1",{"plate":p,"cache":False})
  if d.get("found"): _cache[p]=(time.time(),d)
  return d
 def _iso(f):
@@ -65,7 +66,9 @@ def placapi(p):
  "ownership_limitations":d.get("limitacionPropiedad") or [],"limitation":None}
 
 def automatica(p):
- try: c=post("https://api.croma.run/co/runt/citizen-by-plate/v1",{"plate":p})
+ try:
+  try: c=post("https://api.croma.run/co/runt/citizen-by-plate/v1",{"plate":p})
+  except Exception: c=post("https://api.croma.run/co/runt/citizen-by-plate/v1",{"plate":p,"cache":False})
  except Exception as e: raise Exception("propietario-por-placa: "+str(e)[:150])
  o=c.get("owner") or {}
  num=re.sub(r'\D','',str(o.get("document_number") or ""))
@@ -531,7 +534,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v11"
+def ping(): return "ok v12"
 @app.get("/activar")
 def activar():
  try:
