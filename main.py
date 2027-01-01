@@ -26,8 +26,7 @@ def consulta(p):
  import time
  t=_cache.get(p)
  if t and time.time()-t[0]<900: return t[1]
- try: d=post("https://api.croma.run/co/runt/vehicle-history-by-plate/v1",{"plate":p})
- except Exception: d=post("https://api.croma.run/co/runt/vehicle-history-by-plate/v1",{"plate":p,"cache":False})
+ d=post("https://api.croma.run/co/runt/vehicle-history-by-plate/v1",{"plate":p})
  if d.get("found"): _cache[p]=(time.time(),d)
  return d
 def _iso(f):
@@ -95,7 +94,8 @@ def completa(p,d,fresco=False):
  num=re.sub(r'\D','',str(o.get("document_number") or ""))
  if not num: return d
  t=str(o.get("document_type") or "CC").upper(); t=next((x for x in ["NIT","CC","CE","TI","PA","PPT"] if x in t),"CC")
- d2=post("https://api.croma.run/co/runt/vehicle-by-plate/v1",{"plate":p,"document_type":t,"document_number":num,**({"cache":False} if fresco else {})})
+ try: d2=post("https://api.croma.run/co/runt/vehicle-by-plate/v1",{"plate":p,"document_type":t,"document_number":num,**({"cache":False} if fresco else {})})
+ except Exception: return d
  d=dict(d)
  for k,val in d2.items():
   if val in (None,[],{}): continue
@@ -197,9 +197,7 @@ def consulta_punto(p):
      if d.get("found"): return d
     except Exception: pass
    return {"found":False}
-  try: return automatica(p)
-  except Exception as e2:
-   raise Exception(str(e)+'\n\nSegunda ruta: '+str(e2)[:250])
+  raise
 def buscar_fth(d):
  hall=[]
  def rec(o):
@@ -253,19 +251,12 @@ def fmt(tipo,p,d):
   if med: datos="📏 "+med+"\n\n"+datos
   return f"🚜 Maquinaria {p}\n{cab}\nClase: {v.get('vehicle_class','-')} | Estado: {v.get('registration_status','-')}\nOrganismo tránsito: {campo(d,v,('traffic_authority','transit_authority','registration_authority','organismo_transito','authority'))}\nSerie: {campo(d,v,('vin','vin_number','chassis_number','serial_number','chassis','serial'))}\nMotor: {campo(d,v,('engine_number','motor_number','numero_motor'))}\nClasificación: {v.get('classification','-')} | Color: {v.get('color','-')}\nCombustible: {v.get('fuel_type','-')} | Cilindraje: {v.get('engine_displacement','-')} cc\nFecha de registro: {str(v.get('registration_date') or '-')[8:10]}/{str(v.get('registration_date') or '-')[5:7]}/{str(v.get('registration_date') or '-')[0:4]}\nTarjeta de registro / GPS / PCR: solo salen en la página del RUNT (placa + documento del propietario)\n{embargo_txt(d)}\n\n📡 Guía / GPS / permisos\n{datos}\n\n✅ Para movilizarla debe tener:\n1. Guía de movilización o tránsito vigente (portal RNMA del RUNT, la solicita el propietario)\n2. GPS instalado y funcionando, de proveedor habilitado\n3. Tarjeta de registro de maquinaria\n4. Si va en cama baja y supera peso o medidas: permiso de carga extradimensionada/extrapesada (INVIAS o la vía que corresponda)\n\nLa guía y la solicitud no salen en consulta pública: se verifican en el portal RNMA con el usuario del propietario."
  if tipo=="punto" and es_remolque(p):
-  lic=d.get("traffic_license") or {}; own=(owners[0] if owners else {})
   clase=v.get('vehicle_class') or ("SEMIRREMOLQUE" if p[0]=="S" else "REMOLQUE")
-  e=d.get("specifications") or {}
-  ejes=e.get('axle_count') or v.get('axle_count') or campo(d,v,('axle_count','numero_ejes','no_ejes','ejes'))
-  llantas=e.get('tire_count') or v.get('tire_count') or campo(d,v,('tire_count','numero_llantas','no_llantas','llantas'))
-  med=lambda x: (f"{x/1000:.2f} m" if isinstance(x,(int,float)) and x>100 else (f"{x} m" if x not in (None,"","-") else "-"))
-  alto=med(e.get('height') or v.get('height')); ancho=med(e.get('width') or v.get('width')); largo=med(e.get('length') or v.get('length'))
-  numid=campo(d,v,('vin','vin_number','chassis_number','serial_number','chassis','serial','numero_identificacion'))
   fmat=str(campo(d,v,('registration_date','fecha_matricula','fecha_registro','matricula_date')) or "")
   amat=int(fmat[:4]) if fmat[:4].isdigit() else None
   plazo=("31/05/2027" if amat and amat<=2010 else "31/08/2027" if amat and amat<=2020 else "31/12/2027" if amat and amat<=2025 else "dentro de 2 años desde la matrícula" if amat else "según año de matrícula")
   rtm_txt=f"{rtm.get('status') or '-'} vence {fecha(rtm.get('expiry_date'))}" if rtm.get('expiry_date') else f"No registra (primera RTM a más tardar: {plazo})"
-  return f"🚛 {p}\n{cab}\nClase: {clase}\nTipo de carrocería: {v.get('body_type') or campo(d,v,('body_type','tipo_carroceria','carroceria'))}\nCantidad de ejes: {ejes}\nCantidad de llantas: {llantas}\nNúmero de identificación: {numid}\nAlto total: {alto} | Ancho total: {ancho} | Largo total: {largo}\nEstado: {v.get('registration_status','-')}\nTarjeta de registro de {'semirremolque' if p[0]=='S' else 'remolque'}: {campo(d,v,('registration_card_number','tarjeta_registro','numero_tarjeta_registro','registration_card','card_number')) if campo(d,v,('registration_card_number','tarjeta_registro','numero_tarjeta_registro','registration_card','card_number'))!='-' else (lic.get('license_number') or '-')} ({lic.get('license_status') or '-'})\nPropietario: {nombre(own)}\nIdentificación propietario: {own.get('document_type') or ''} {own.get('document_number') or '-'}\nOrganismo tránsito: {campo(d,v,('traffic_authority','transit_authority','registration_authority','organismo_transito','authority'))}\nTecnomecánica: {rtm_txt}\n{embargo_txt(d)}"
+  return f"🚛 {p}\nMarca: {v.get('brand') or '-'}\nClase: {clase}\nTipo de carrocería: {v.get('body_type') or campo(d,v,('body_type','tipo_carroceria','carroceria'))}\nModelo: {v.get('model_year') or '-'}\nTecnomecánica: {rtm_txt}"
  if tipo=="punto": return f"🚗 {p}\nMarca: {v.get('brand') or '-'}\nLínea: {v.get('line') or '-'}\nModelo: {v.get('model_year') or '-'}\nClase: {v.get('vehicle_class') or '-'}\nServicio: {campo(d,v,('service_type','service','tipo_servicio'))}\nSOAT: vence {fecha(soat.get('expiry_date'))}\nTecnomecánica: {rtm.get('status') or ''} vence {fecha(rtm.get('expiry_date'))}"
  if tipo=="propietario": return "\n".join([f"👤 Propietario {p}"]+[f"{nombre(o)} - {o.get('document_type') or ''} {o.get('document_number') or ''}" for o in owners])
  if tipo=="embargo":
@@ -534,7 +525,7 @@ MENU="👋 ConsultasV6\nSelecciona el tipo de consulta:"
 def home(): return "ConsultasV6 bot activo"
 
 @app.get("/ping")
-def ping(): return "ok v12"
+def ping(): return "ok v16"
 @app.get("/activar")
 def activar():
  try:
@@ -618,8 +609,14 @@ def webhook():
   busy.discard(chat); return jsonify(ok=True)
  if chat in state and isinstance(state[chat],tuple):
   _,tipo,placa=state[chat]
+  vin=re.sub(r'[^A-Z0-9]','',text.upper()).replace("I","1").replace("O","0").replace("Q","0")
+  if len(vin)==17 and any(c.isalpha() for c in vin):
+   state[chat]=tipo; busy.add(chat); send(chat,f"🔎 Consultando {placa} por VIN...")
+   try: enviar_resultado(chat,tipo,placa,post("https://api.croma.run/co/runt/vehicle-by-vin/v1",{"vin":vin}))
+   except Exception as e: send(chat,"⚠️ Error consultando Croma por VIN.\n"+str(e)[:300])
+   busy.discard(chat); return jsonify(ok=True)
   mm=re.search(r'(NIT|CC|CE|TI|PA|PPT)\s*[:#-]?\s*([0-9][0-9.\-]*)',text.upper())
-  if not mm: send(chat,"Escribe el documento así:\nNIT 900123456\no\nCC 12345678"); return jsonify(ok=True)
+  if not mm: send(chat,"Escribe el documento así:\nNIT 900123456\no\nCC 12345678\n\nO pega el VIN completo de 17 caracteres."); return jsonify(ok=True)
   num=mm.group(2).split('-')[0].replace('.','')
   state[chat]=tipo; busy.add(chat); send(chat,f"🔎 Consultando {placa} con documento...")
   try:
@@ -691,11 +688,9 @@ def webhook():
    enviar_resultado(chat,tipo,placa,d)
   except Exception as e:
    if "no lo puede leer" in str(e):
-    state[chat]=("doc",tipo,placa); send(chat,f"⚠️ Croma no puede leer el registro de {placa} (pasa con muchos de servicio público de pasajeros).\n\nSi sabes el documento del propietario, escríbelo así:\nNIT 900123456\no\nCC 12345678\n\nSi no lo sabes, toca ❌ Cancelar")
+    send(chat,f"⚠️ No pude consultar {placa} solo por placa.\n\n{str(e)[:350]}")
    else:
-    try:
-     d=automatica(placa); send(chat,fmt(tipo,placa,d))
-    except Exception as e2: send(chat,"⚠️ Error consultando Croma.\n"+str(e)[:200]+"\n\nSegunda ruta: "+str(e2)[:200])
+    send(chat,f"⚠️ No pude consultar {placa} solo por placa.\n\n{str(e)[:350]}")
   busy.discard(chat)
  else: send(chat,"⚠️ No he entendido ese mensaje.\n\n"+MENU)
  return jsonify(ok=True)
